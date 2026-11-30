@@ -56,7 +56,9 @@
       "V28",
       "V29",
       "V30"
-    ]
+    ],
+    "context_samples_file": "DEMO-TEMP-001-context.csv",
+    "cell_voltage_unit": "V"
   },
   {
     "event_id": "DEMO-TEMP-002",
@@ -115,7 +117,9 @@
       "V28",
       "V29",
       "V30"
-    ]
+    ],
+    "context_samples_file": "DEMO-TEMP-002-context.csv",
+    "cell_voltage_unit": "V"
   },
   {
     "event_id": "DEMO-TEMP-003",
@@ -174,6 +178,8 @@
       "V28",
       "V29",
       "V30"
-    ]
+    ],
+    "context_samples_file": "DEMO-TEMP-003-context.csv",
+    "cell_voltage_unit": "V"
   }
 ]
