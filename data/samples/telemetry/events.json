@@ -1,0 +1,56 @@
+[
+  {
+    "event_id": "DEMO-TEMP-001",
+    "synthetic": true,
+    "fault_code": "CELL_OVERTEMP",
+    "product_family": "DEMO",
+    "firmware_version": "DEMO-1",
+    "asset_id": "demo-cluster-01",
+    "alarm_at": "2026-11-01T10:00:00+00:00",
+    "alarm_point_id": "T03",
+    "neighbor_point_ids": [
+      "T04"
+    ],
+    "samples_file": "DEMO-TEMP-001.csv",
+    "reference_result": {
+      "outcome": "sampling_anomaly",
+      "evidence": "模拟事后复核确认采样链异常。"
+    }
+  },
+  {
+    "event_id": "DEMO-TEMP-002",
+    "synthetic": true,
+    "fault_code": "CELL_OVERTEMP",
+    "product_family": "DEMO",
+    "firmware_version": "DEMO-1",
+    "asset_id": "demo-cluster-01",
+    "alarm_at": "2026-11-02T10:00:00+00:00",
+    "alarm_point_id": "T03",
+    "neighbor_point_ids": [
+      "T04"
+    ],
+    "samples_file": "DEMO-TEMP-002.csv",
+    "reference_result": {
+      "outcome": "localized_heating",
+      "evidence": "模拟独立测温确认局部升温，具体成因待查。"
+    }
+  },
+  {
+    "event_id": "DEMO-TEMP-003",
+    "synthetic": true,
+    "fault_code": "CELL_OVERTEMP",
+    "product_family": "DEMO",
+    "firmware_version": "DEMO-1",
+    "asset_id": "demo-cluster-01",
+    "alarm_at": "2026-11-03T10:00:00+00:00",
+    "alarm_point_id": "T03",
+    "neighbor_point_ids": [
+      "T04"
+    ],
+    "samples_file": "DEMO-TEMP-003.csv",
+    "reference_result": {
+      "outcome": "unconfirmed",
+      "evidence": "本测点前序采样和邻点趋势缺失。"
+    }
+  }
+]

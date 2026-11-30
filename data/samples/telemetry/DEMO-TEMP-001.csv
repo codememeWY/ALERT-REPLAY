@@ -1,0 +1,15 @@
+timestamp,asset_id,point_id,value,unit,quality
+2026-11-01T09:57:00+00:00,demo-cluster-01,T03,31.2,degC,good
+2026-11-01T09:57:00+00:00,demo-cluster-01,T04,31.1,degC,good
+2026-11-01T09:58:00+00:00,demo-cluster-01,T03,31.3,degC,good
+2026-11-01T09:58:00+00:00,demo-cluster-01,T04,31.2,degC,good
+2026-11-01T09:59:00+00:00,demo-cluster-01,T03,31.4,degC,good
+2026-11-01T09:59:00+00:00,demo-cluster-01,T04,31.2,degC,good
+2026-11-01T10:00:00+00:00,demo-cluster-01,T03,46.8,degC,invalid
+2026-11-01T10:00:00+00:00,demo-cluster-01,T04,31.3,degC,good
+2026-11-01T10:01:00+00:00,demo-cluster-01,T03,31.5,degC,good
+2026-11-01T10:01:00+00:00,demo-cluster-01,T04,31.3,degC,good
+2026-11-01T10:02:00+00:00,demo-cluster-01,T03,46.1,degC,invalid
+2026-11-01T10:02:00+00:00,demo-cluster-01,T04,31.4,degC,good
+2026-11-01T10:03:00+00:00,demo-cluster-01,T03,31.4,degC,good
+2026-11-01T10:03:00+00:00,demo-cluster-01,T04,31.4,degC,good

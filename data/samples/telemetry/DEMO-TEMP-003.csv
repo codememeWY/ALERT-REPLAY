@@ -1,0 +1,4 @@
+timestamp,asset_id,point_id,value,unit,quality
+2026-11-03T10:00:00+00:00,demo-cluster-01,T03,46.0,degC,unknown
+2026-11-03T10:00:00+00:00,demo-cluster-01,T04,31.5,degC,good
+2026-11-03T10:02:00+00:00,demo-cluster-01,T03,45.7,degC,unknown
