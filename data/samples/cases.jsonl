@@ -1,0 +1,1 @@
+{"case_id":"CASE-DEMO-001","fault_code":"CELL_OVERTEMP","product_family":"DEMO","firmware_version":"DEMO-1","asset_context":{"cell_id":1},"symptoms":"一个温度测点突升，相邻测点温度稳定","observations":{"temperature_trend":"step_change"},"confirmed_root_cause":"该历史事件已确认是温度采样异常","resolution":"复核采样记录后结案","source_ref":"SYNTHETIC-DEMO","approval_status":"demo","synthetic":true}

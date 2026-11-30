@@ -1,0 +1,29 @@
+from pathlib import Path
+
+import pytest
+
+from ai_ems.knowledge import FaultCase, FaultRule
+from ai_ems.storage import KnowledgeStore
+from scripts.ingest import read_records
+
+SAMPLES = Path(__file__).resolve().parents[1] / "data" / "samples"
+
+
+def test_import_rule_and_case(tmp_path):
+    store = KnowledgeStore(tmp_path / "demo.sqlite3")
+    store.initialize()
+    rule, = read_records(SAMPLES / "rules.jsonl", FaultRule, demo=True)
+    case, = read_records(SAMPLES / "cases.jsonl", FaultCase, demo=True)
+    assert store.import_records([rule, case]) == 2
+    assert store.import_records([rule, case]) == 0
+    assert store.find_rules("CELL_OVERTEMP", "DEMO", "DEMO-1", demo=True) == [rule]
+    assert store.find_rules("CELL_OVERTEMP", "OTHER", "DEMO-1", demo=True) == []
+    assert store.find_rules("CELL_OVERTEMP", "DEMO", "DEMO-2", demo=True) == []
+    assert store.find_rules("CELL_OVERTEMP", "DEMO", "DEMO-1") == []
+    assert store.get_case(case.case_id, demo=True) == case
+    assert store.get_case(case.case_id) is None
+
+
+def test_import_requires_explicit_demo_mode():
+    with pytest.raises(ValueError, match=r"rules.jsonl:1: synthetic must match import mode"):
+        read_records(SAMPLES / "rules.jsonl", FaultRule, demo=False)
