@@ -12,6 +12,7 @@ from ai_ems.storage import KnowledgeStore
 
 
 def read_records(path: Path, schema, *, demo: bool):
+    # 先验证整个文件并保留错误行号，验证通过后再统一写数据库。
     records = []
     with path.open(encoding="utf-8") as stream:
         for number, line in enumerate(stream, 1):
@@ -19,6 +20,7 @@ def read_records(path: Path, schema, *, demo: bool):
                 continue
             try:
                 record = schema.model_validate_json(line)
+                # 演示条目必须通过 --demo 显式导入。
                 if record.synthetic != demo:
                     raise ValueError("synthetic must match import mode (--demo)")
             except (ValidationError, ValueError) as exc:

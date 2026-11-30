@@ -15,6 +15,7 @@ class KnowledgeStore:
         return sqlite3.connect(self.path)
 
     def initialize(self) -> None:
+        # 用独立键区分演示与真实条目，并保留同一规则的不同版本。
         with closing(self._connect()) as db, db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS fault_rules (
@@ -39,6 +40,7 @@ class KnowledgeStore:
 
     def import_records(self, records: list[FaultRule | FaultCase]) -> int:
         """Apply the batch atomically and count rows inserted or changed."""
+        # 整批使用一个事务，正文相同的记录保留原样。
         with closing(self._connect()) as db, db:
             for record in records:
                 body = record.model_dump_json()
@@ -74,6 +76,7 @@ class KnowledgeStore:
             """, (fault_code, product_family, demo, "demo" if demo else "approved"))
             rules = [FaultRule.model_validate_json(row[0]) for row in rows]
 
+        # 先按故障码、产品和审批状态查候选，再检查固件适用范围。
         matches = []
         for rule in rules:
             scope = rule.firmware_scope

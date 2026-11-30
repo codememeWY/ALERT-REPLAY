@@ -27,6 +27,7 @@ class LlamaPiClient:
         self.chat_timeout_s = chat_timeout_s
 
     def _request(self, method: str, path: str, timeout: float, payload=None):
+        # Requests 分别限制建立连接和等待响应的时间。
         try:
             response = requests.request(
                 method,
@@ -64,6 +65,7 @@ class LlamaPiClient:
             {"model": self.embedding_model, "input": text},
         )
         try:
+            # 拒绝无法用于相似度比较的向量，包括非有限值和全零向量。
             vector = result["data"][0]["embedding"]
             valid = (
                 isinstance(vector, list)

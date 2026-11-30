@@ -21,6 +21,7 @@ MESSAGES = [
 
 
 def ensure_models(client: LlamaPiClient, load_config: dict) -> None:
+    # 实际加载状态以 LlamaPi 返回的实例列表为准，配置只描述如何加载。
     models = client.list_models()
     print("Available models:", ", ".join(models) or "(none)", flush=True)
     required = (client.embedding_model, client.chat_model)
@@ -42,6 +43,7 @@ def ensure_models(client: LlamaPiClient, load_config: dict) -> None:
             raise LlamaPiError(f"Failed to load {model_id}: exit code {exc.returncode}") from exc
         except subprocess.TimeoutExpired as exc:
             raise LlamaPiError(f"Loading {model_id} timed out") from exc
+        # CLI 成功后再确认 API 已能看到本次需要的实例 ID。
         models = client.list_models()
         if model_id not in models:
             raise LlamaPiError(f"{model_id} is still missing after load")
@@ -65,6 +67,7 @@ def main() -> int:
         client = LlamaPiClient(**config["llamapi"])
         ensure_models(client, config.get("model_load", {}))
 
+        # 第一轮记录实际向量维度，后续各轮用同一维度校验。
         dimension = None
         for number in range(1, args.rounds + 1):
             before = perf_counter()
@@ -75,6 +78,7 @@ def main() -> int:
             if len(vector) != dimension:
                 raise LlamaPiError("Embedding dimension changed between requests")
             print(f"Round {number}: embedding {dimension} dims, {embedding_ms:.0f} ms", flush=True)
+            # 这里给 Qwen 的规则来自模拟消息，向量检索将在业务流程中接入。
             before = perf_counter()
             reply = client.chat(MESSAGES)
             chat_ms = (perf_counter() - before) * 1000
