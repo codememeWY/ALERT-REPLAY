@@ -12,8 +12,8 @@ SAMPLES = Path(__file__).resolve().parents[1] / "data" / "samples"
 def test_import_rule_and_case(tmp_path):
     store = KnowledgeStore(tmp_path / "demo.sqlite3")
     store.initialize()
-    rule, = read_records(SAMPLES / "rules.jsonl", FaultRule, demo=True)
-    case, = read_records(SAMPLES / "cases.jsonl", FaultCase, demo=True)
+    rule, = read_records(SAMPLES / "rules" / "rules.jsonl", FaultRule, demo=True)
+    case, = read_records(SAMPLES / "cases" / "cases.jsonl", FaultCase, demo=True)
     assert store.import_records([rule, case]) == 2
     assert store.import_records([rule, case]) == 0
     assert store.find_rules("CELL_OVERTEMP", "DEMO", "DEMO-1", demo=True) == [rule]
@@ -26,4 +26,4 @@ def test_import_rule_and_case(tmp_path):
 
 def test_import_requires_explicit_demo_mode():
     with pytest.raises(ValueError, match=r"rules.jsonl:1: synthetic must match import mode"):
-        read_records(SAMPLES / "rules.jsonl", FaultRule, demo=False)
+        read_records(SAMPLES / "rules" / "rules.jsonl", FaultRule, demo=False)
