@@ -9,13 +9,22 @@
     "alarm_at": "2026-11-01T10:00:00+00:00",
     "alarm_point_id": "T03",
     "neighbor_point_ids": [
-      "T04"
+      "T02",
+      "T04",
+      "T05"
     ],
     "samples_file": "DEMO-TEMP-001.csv",
     "reference_result": {
       "outcome": "sampling_anomaly",
-      "evidence": "模拟事后复核确认采样链异常。"
-    }
+      "evidence": "模拟事后复核确认采样链异常。首次尖峰仍带有效标记，随后出现无效标记。"
+    },
+    "context_point_ids": {
+      "cluster_current": "I_CLUSTER",
+      "cooling_command": "COOLING_CMD"
+    },
+    "nominal_interval_s": 5,
+    "window_before_s": 300,
+    "window_after_s": 180
   },
   {
     "event_id": "DEMO-TEMP-002",
@@ -27,13 +36,22 @@
     "alarm_at": "2026-11-02T10:00:00+00:00",
     "alarm_point_id": "T03",
     "neighbor_point_ids": [
-      "T04"
+      "T02",
+      "T04",
+      "T05"
     ],
     "samples_file": "DEMO-TEMP-002.csv",
     "reference_result": {
       "outcome": "localized_heating",
-      "evidence": "模拟独立测温确认局部升温，具体成因待查。"
-    }
+      "evidence": "模拟独立测温确认局部升温，具体成因待查。独立测温未包含在采样文件中。"
+    },
+    "context_point_ids": {
+      "cluster_current": "I_CLUSTER",
+      "cooling_command": "COOLING_CMD"
+    },
+    "nominal_interval_s": 5,
+    "window_before_s": 300,
+    "window_after_s": 180
   },
   {
     "event_id": "DEMO-TEMP-003",
@@ -45,12 +63,21 @@
     "alarm_at": "2026-11-03T10:00:00+00:00",
     "alarm_point_id": "T03",
     "neighbor_point_ids": [
-      "T04"
+      "T02",
+      "T04",
+      "T05"
     ],
     "samples_file": "DEMO-TEMP-003.csv",
     "reference_result": {
       "outcome": "unconfirmed",
-      "evidence": "本测点前序采样和邻点趋势缺失。"
-    }
+      "evidence": "告警前后有集中掉点，告警时本测点质量未知，现有记录不足以判断根因。"
+    },
+    "context_point_ids": {
+      "cluster_current": "I_CLUSTER",
+      "cooling_command": "COOLING_CMD"
+    },
+    "nominal_interval_s": 5,
+    "window_before_s": 300,
+    "window_after_s": 180
   }
 ]
