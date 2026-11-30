@@ -1,0 +1,11 @@
+[llamapi]
+base_url = "http://127.0.0.1:9265"
+embedding_model = "bge-m3@rknn2-rk3588"
+chat_model = "qwen3.5:4b@rknn3-rk1828"
+connect_timeout_s = 3
+embedding_timeout_s = 30
+chat_timeout_s = 90
+
+[model_load]
+"bge-m3@rknn2-rk3588" = { model = "bge-m3", platform = "rknn2/rk3588" }
+"qwen3.5:4b@rknn3-rk1828" = { model = "qwen3.5:4b", platform = "rknn3/rk1828" }
