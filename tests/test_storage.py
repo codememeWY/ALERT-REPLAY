@@ -12,8 +12,8 @@ SAMPLES = Path(__file__).resolve().parents[1] / "data" / "samples"
 def test_import_rule_and_case(tmp_path):
     store = KnowledgeStore(tmp_path / "demo.sqlite3")
     store.initialize()
-    rule, = read_records(SAMPLES / "rules" / "rules.jsonl", FaultRule, demo=True)
-    cases = read_records(SAMPLES / "cases" / "cases.jsonl", FaultCase, demo=True)
+    rule, = read_records(SAMPLES / "rules" / "rules.json", FaultRule, demo=True)
+    cases = read_records(SAMPLES / "cases" / "cases.json", FaultCase, demo=True)
     assert store.import_records([rule, *cases]) == 1 + len(cases)
     assert store.import_records([rule, *cases]) == 0
     assert store.find_rules("CELL_OVERTEMP", "DEMO", "DEMO-1", demo=True) == [rule]
@@ -28,14 +28,14 @@ def test_import_rule_and_case(tmp_path):
 
 
 def test_import_requires_explicit_demo_mode():
-    with pytest.raises(ValueError, match=r"rules.jsonl:1: synthetic must match import mode"):
-        read_records(SAMPLES / "rules" / "rules.jsonl", FaultRule, demo=False)
+    with pytest.raises(ValueError, match=r"rules\.json record 1: synthetic must match import mode"):
+        read_records(SAMPLES / "rules" / "rules.json", FaultRule, demo=False)
 
 
 def test_rule_evidence_and_legacy_compatibility():
     from pydantic import ValidationError
 
-    rule, = read_records(SAMPLES / "rules" / "rules.jsonl", FaultRule, demo=True)
+    rule, = read_records(SAMPLES / "rules" / "rules.json", FaultRule, demo=True)
     assert {entry.cause for entry in rule.cause_evidence} == set(rule.possible_causes)
     assert rule.unconfirmed_when
 
@@ -47,3 +47,14 @@ def test_rule_evidence_and_legacy_compatibility():
     del body["cause_evidence"]
     del body["unconfirmed_when"]
     assert FaultRule.model_validate(body).cause_evidence == []
+
+
+def test_jsonl_import_preserves_existing_format(tmp_path):
+    expected, = read_records(SAMPLES / "rules" / "rules.json", FaultRule, demo=True)
+    legacy = tmp_path / "rules.jsonl"
+    legacy.write_text(expected.model_dump_json() + "\n", encoding="utf-8")
+    assert read_records(legacy, FaultRule, demo=True) == [expected]
+    with legacy.open("a", encoding="utf-8") as stream:
+        stream.write("{invalid}\n")
+    with pytest.raises(ValueError, match=r"rules\.jsonl:2:"):
+        read_records(legacy, FaultRule, demo=True)
