@@ -13,15 +13,18 @@ def test_import_rule_and_case(tmp_path):
     store = KnowledgeStore(tmp_path / "demo.sqlite3")
     store.initialize()
     rule, = read_records(SAMPLES / "rules" / "rules.jsonl", FaultRule, demo=True)
-    case, = read_records(SAMPLES / "cases" / "cases.jsonl", FaultCase, demo=True)
-    assert store.import_records([rule, case]) == 2
-    assert store.import_records([rule, case]) == 0
+    cases = read_records(SAMPLES / "cases" / "cases.jsonl", FaultCase, demo=True)
+    assert store.import_records([rule, *cases]) == 1 + len(cases)
+    assert store.import_records([rule, *cases]) == 0
     assert store.find_rules("CELL_OVERTEMP", "DEMO", "DEMO-1", demo=True) == [rule]
     assert store.find_rules("CELL_OVERTEMP", "OTHER", "DEMO-1", demo=True) == []
     assert store.find_rules("CELL_OVERTEMP", "DEMO", "DEMO-2", demo=True) == []
     assert store.find_rules("CELL_OVERTEMP", "DEMO", "DEMO-1") == []
-    assert store.get_case(case.case_id, demo=True) == case
-    assert store.get_case(case.case_id) is None
+    # 同一故障码可以关联不同结果的案例，包括根因尚未确认的案例。
+    for case in cases:
+        assert store.get_case(case.case_id, demo=True) == case
+        assert store.get_case(case.case_id) is None
+    assert any(case.confirmed_root_cause is None for case in cases)
 
 
 def test_import_requires_explicit_demo_mode():
