@@ -30,3 +30,20 @@ def test_import_rule_and_case(tmp_path):
 def test_import_requires_explicit_demo_mode():
     with pytest.raises(ValueError, match=r"rules.jsonl:1: synthetic must match import mode"):
         read_records(SAMPLES / "rules" / "rules.jsonl", FaultRule, demo=False)
+
+
+def test_rule_evidence_and_legacy_compatibility():
+    from pydantic import ValidationError
+
+    rule, = read_records(SAMPLES / "rules" / "rules.jsonl", FaultRule, demo=True)
+    assert {entry.cause for entry in rule.cause_evidence} == set(rule.possible_causes)
+    assert rule.unconfirmed_when
+
+    body = rule.model_dump()
+    body["cause_evidence"].pop()
+    with pytest.raises(ValidationError, match="cover each possible cause"):
+        FaultRule.model_validate(body)
+
+    del body["cause_evidence"]
+    del body["unconfirmed_when"]
+    assert FaultRule.model_validate(body).cause_evidence == []

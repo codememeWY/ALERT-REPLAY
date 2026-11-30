@@ -27,6 +27,17 @@ class KnowledgeRecord(BaseModel):
         return self
 
 
+class CauseEvidence(BaseModel):
+    """一项候选原因的证据要求和判读说明。"""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    cause: Text
+    required_data: Annotated[list[Text], Field(min_length=1)]
+    supporting_observations: Annotated[list[Text], Field(min_length=1)]
+    limits: Annotated[list[Text], Field(min_length=1)]
+
+
 class FaultRule(KnowledgeRecord):
     rule_id: Text
     fault_name: Text
@@ -38,6 +49,19 @@ class FaultRule(KnowledgeRecord):
     # 这里存需要核对的测点或摘要字段名，采样值由本次诊断提供。
     required_data: list[Text]
     checks: Annotated[list[Text], Field(min_length=1)]
+    # 旧规则可以只有排查清单。新规则提供证据要求时应覆盖所有候选原因。
+    cause_evidence: list[CauseEvidence] = Field(default_factory=list)
+    unconfirmed_when: list[Text] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def check_cause_evidence(self):
+        if self.cause_evidence:
+            names = [entry.cause for entry in self.cause_evidence]
+            if len(set(names)) != len(names) or set(names) != set(self.possible_causes):
+                raise ValueError("cause_evidence must cover each possible cause exactly once")
+            if not self.unconfirmed_when:
+                raise ValueError("cause_evidence requires unconfirmed_when conditions")
+        return self
 
 
 class FaultCase(KnowledgeRecord):
