@@ -1,4 +1,4 @@
-"""查看故障知识库中的规则和案例。"""
+"""查看或删除故障知识库中的规则和案例。"""
 
 import argparse
 from contextlib import closing
@@ -19,11 +19,23 @@ def main() -> int:
     show_parser = commands.add_parser("show", help="按编号查看完整 JSON")
     show_parser.add_argument("kind", choices=("rules", "cases"))
     show_parser.add_argument("record_id")
+    delete_parser = commands.add_parser("delete", help="按编号删除一条记录")
+    delete_parser.add_argument("kind", choices=("rules", "cases"))
+    delete_parser.add_argument("record_id")
+    delete_parser.add_argument("--version", help="规则版本，删除规则时必填")
+    delete_parser.add_argument("--scope", required=True, choices=("demo", "real"))
+    delete_parser.add_argument("--yes", action="store_true", required=True, help="确认删除")
     args = parser.parse_args()
+    if args.command == "delete":
+        if args.kind == "rules" and not args.version:
+            delete_parser.error("删除规则时必须指定 --version")
+        if args.kind == "cases" and args.version is not None:
+            delete_parser.error("历史案例无需指定 --version")
 
     try:
-        # 只读模式在文件不存在时会报错，避免误建一份空数据库。
-        uri = args.db.resolve().as_uri() + "?mode=ro"
+        # 查询以只读方式打开，删除以读写方式打开。两种模式都要求数据库已存在。
+        mode = "rw" if args.command == "delete" else "ro"
+        uri = args.db.resolve().as_uri() + f"?mode={mode}"
         with closing(sqlite3.connect(uri, uri=True)) as db:
             if args.command == "list":
                 if args.kind in ("all", "rules"):
@@ -43,6 +55,26 @@ def main() -> int:
                         print(f"  {case_id}  {'演示' if synthetic else '真实'}")
                 return 0
 
+            if args.command == "delete":
+                # 用完整主键锁定唯一记录，同编号的其他版本和数据范围不受影响。
+                synthetic = args.scope == "demo"
+                with db:
+                    if args.kind == "rules":
+                        cursor = db.execute(
+                            "DELETE FROM fault_rules WHERE rule_id = ? AND version = ? AND synthetic = ?",
+                            (args.record_id, args.version, synthetic),
+                        )
+                    else:
+                        cursor = db.execute(
+                            "DELETE FROM fault_cases WHERE case_id = ? AND synthetic = ?",
+                            (args.record_id, synthetic),
+                        )
+                if cursor.rowcount != 1:
+                    print(f"未找到要删除的记录 {args.record_id}", file=sys.stderr)
+                    return 1
+                print(f"已删除 {args.record_id}（{args.scope}）")
+                return 0
+
             # 同一编号可能有多个规则版本，全部展示以便核对。
             query = (
                 "SELECT body FROM fault_rules WHERE rule_id = ? ORDER BY version, synthetic"
@@ -55,7 +87,7 @@ def main() -> int:
                 return 1
             print(json.dumps(records[0] if len(records) == 1 else records, ensure_ascii=False, indent=2))
     except (OSError, sqlite3.Error, ValueError) as exc:
-        print(f"查看失败（{args.db}）：{exc}", file=sys.stderr)
+        print(f"操作失败（{args.db}）：{exc}", file=sys.stderr)
         return 1
     return 0
 
