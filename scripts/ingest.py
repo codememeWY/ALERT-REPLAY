@@ -56,17 +56,37 @@ def read_records(path: Path, schema, *, demo: bool):
     return records
 
 
+def batch_sources(directory: Path):
+    if not directory.is_dir():
+        raise ValueError(f"{directory}: expected a knowledge directory")
+    # 只扫描知识子目录，采样 CSV 由告警回放流程处理。
+    for name, schema in (("rules", FaultRule), ("cases", FaultCase)):
+        for path in sorted((directory / name).rglob("*")):
+            if path.is_file() and path.suffix.lower() in {".json", ".jsonl"}:
+                yield path, schema
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=("rules", "cases"))
-    parser.add_argument("input", type=Path, help=".json array or .jsonl with one record per line")
+    parser.add_argument("kind", choices=("rules", "cases", "all"))
+    parser.add_argument("input", type=Path, help="JSON/JSONL file, or parent of rules/ and cases/ for all")
     parser.add_argument("--db", type=Path, required=True)
     parser.add_argument("--demo", action="store_true")
     args = parser.parse_args()
 
     try:
-        schema = FaultRule if args.kind == "rules" else FaultCase
-        records = read_records(args.input, schema, demo=args.demo)
+        if args.kind == "all":
+            sources = list(batch_sources(args.input))
+            if not sources:
+                raise ValueError(f"{args.input}: no JSON or JSONL files in rules/ or cases/")
+        else:
+            schema = FaultRule if args.kind == "rules" else FaultCase
+            sources = [(args.input, schema)]
+
+        # 所有文件校验通过后，才创建数据库并在一个事务中写入。
+        records = []
+        for path, schema in sources:
+            records.extend(read_records(path, schema, demo=args.demo))
         args.db.parent.mkdir(parents=True, exist_ok=True)
         store = KnowledgeStore(args.db)
         store.initialize()
@@ -74,7 +94,8 @@ def main() -> int:
     except (OSError, ValueError, sqlite3.Error) as exc:
         print(f"Import failed: {exc}", file=sys.stderr)
         return 1
-    print(f"Validated {len(records)} records, changed {changed} SQLite rows in {args.db}")
+    print(f"Validated {len(records)} records from {len(sources)} file(s), "
+          f"changed {changed} SQLite rows in {args.db}")
     return 0
 
 

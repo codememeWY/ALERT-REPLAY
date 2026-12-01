@@ -58,3 +58,30 @@ def test_jsonl_import_preserves_existing_format(tmp_path):
         stream.write("{invalid}\n")
     with pytest.raises(ValueError, match=r"rules\.jsonl:2:"):
         read_records(legacy, FaultRule, demo=True)
+
+
+def test_batch_import_validates_all_files_before_writing(tmp_path, monkeypatch, capsys):
+    from scripts.ingest import main
+
+    root = tmp_path / "knowledge"
+    rules = root / "rules"
+    cases = root / "cases"
+    rules.mkdir(parents=True)
+    cases.mkdir()
+    (rules / "overtemp.json").write_bytes((SAMPLES / "rules" / "rules.json").read_bytes())
+    case_file = cases / "past.json"
+    case_file.write_text("{invalid}", encoding="utf-8")
+    database = tmp_path / "test.sqlite3"
+    monkeypatch.setattr(
+        "sys.argv", ["ingest.py", "all", str(root), "--db", str(database), "--demo"]
+    )
+
+    assert main() == 1
+    assert "past.json" in capsys.readouterr().err
+    assert not database.exists()
+
+    case_file.write_bytes((SAMPLES / "cases" / "cases.json").read_bytes())
+    assert main() == 0
+    assert "4 records from 2 file(s), changed 4 SQLite rows" in capsys.readouterr().out
+    assert main() == 0
+    assert "changed 0 SQLite rows" in capsys.readouterr().out
