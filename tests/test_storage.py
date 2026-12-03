@@ -85,3 +85,29 @@ def test_batch_import_validates_all_files_before_writing(tmp_path, monkeypatch, 
     assert "4 records from 2 file(s), changed 4 SQLite rows" in capsys.readouterr().out
     assert main() == 0
     assert "changed 0 SQLite rows" in capsys.readouterr().out
+
+
+def test_vectors_are_incremental_and_invalidated(tmp_path):
+    import sqlite3
+    import struct
+    from contextlib import closing
+
+    path = tmp_path / "vectors.sqlite3"
+    store = KnowledgeStore(path)
+    store.initialize()
+    rule, = read_records(SAMPLES / "rules" / "rules.json", FaultRule, demo=True)
+    case, *_ = read_records(SAMPLES / "cases" / "cases.json", FaultCase, demo=True)
+    assert store.import_records([rule, case]) == 2
+    assert store.embed_records("bge", lambda _: [1.0, 2.0], demo=True) == 2
+    assert store.embed_records("bge", lambda _: pytest.fail("unchanged vector"), demo=True) == 0
+    with closing(sqlite3.connect(path)) as db, db:
+        dimension, vector = db.execute(
+            "SELECT dimension, embedding FROM knowledge_vectors WHERE kind = 'case'"
+        ).fetchone()
+        assert dimension == 2
+        assert struct.unpack("<2f", vector) == (1.0, 2.0)
+        db.execute("DELETE FROM fault_cases WHERE case_id = ?", (case.case_id,))
+    updated = rule.model_copy(update={"fault_name": "过温规则修订"})
+    assert store.import_records([updated]) == 1
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("SELECT COUNT(*) FROM knowledge_vectors").fetchone() == (0,)

@@ -53,6 +53,14 @@ def main() -> int:
                     print(f"历史故障案例：{len(rows)} 条")
                     for case_id, synthetic in rows:
                         print(f"  {case_id}  {'演示' if synthetic else '真实'}")
+                if args.kind == "all" and db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_vectors'"
+                ).fetchone():
+                    for model_id, dimension, count in db.execute("""
+                        SELECT model_id, dimension, COUNT(*) FROM knowledge_vectors
+                        GROUP BY model_id, dimension ORDER BY model_id, dimension
+                    """):
+                        print(f"知识向量：{count} 条，{dimension} 维，模型 {model_id}")
                 return 0
 
             if args.command == "delete":
