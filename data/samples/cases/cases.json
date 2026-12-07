@@ -9,9 +9,10 @@
     },
     "symptoms": "一个温度测点突升，相邻测点温度稳定",
     "observations": {
-      "temperature_trend": "step_change"
+      "temperature_trend": "step_change",
+      "measurement_chain_check": "模拟复核记录定位到温度通道线束接触不良，维修后异常尖峰消失。"
     },
-    "confirmed_root_cause": "该历史事件已确认是温度采样异常",
+    "confirmed_root_cause": "温度采样链异常，线束接触不良",
     "resolution": "复核采样记录后结案",
     "source_ref": "SYNTHETIC-DEMO",
     "approval_status": "demo",
@@ -28,10 +29,11 @@
     "symptoms": "单个温度测点升高后持续偏高，相邻测点温度稳定",
     "observations": {
       "temperature_trend": "sustained_rise",
-      "independent_measurement": "按现场规程复核，确认该区域温度升高"
+      "independent_measurement": "按现场规程复核，确认该区域温度升高",
+      "airflow_inspection": "模拟复核发现局部风道受阻且实际风量下降，恢复风量后温度恢复。"
     },
-    "confirmed_root_cause": "该历史事件已确认存在真实局部过热，具体成因未确认",
-    "resolution": "保留复核记录供后续调查",
+    "confirmed_root_cause": "风冷风量不足，局部风道受阻",
+    "resolution": "模拟现场恢复风量后，复核相同工况下温度回到正常范围。",
     "source_ref": "SYNTHETIC-DEMO",
     "approval_status": "demo",
     "synthetic": true

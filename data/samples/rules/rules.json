@@ -10,8 +10,14 @@
     "version": "1",
     "applicable_scope": "ALL_CELLS",
     "possible_causes": [
-      "真实局部过热",
-      "温度采样异常"
+      "温度采样链异常",
+      "过温告警配置错误",
+      "风冷风量不足",
+      "液冷流量不足",
+      "环境或进风温度过高",
+      "持续充放电电流超过允许值",
+      "连接部位接触电阻异常",
+      "充电期间电芯过充"
     ],
     "required_data": [
       "cell_temperature_c",
@@ -30,39 +36,122 @@
     "synthetic": true,
     "cause_evidence": [
       {
-        "cause": "真实局部过热",
+        "cause": "温度采样链异常",
         "required_data": [
           "temperature_trend",
-          "sample_quality",
-          "independent_temperature_check"
-        ],
-        "supporting_observations": [
-          "质量有效的本测点记录持续显示升温，独立测温复核显示同一区域确实升温"
-        ],
-        "limits": [
-          "邻点稳定不能排除局部过热",
-          "温度升高本身无法确认过热的具体成因"
-        ]
-      },
-      {
-        "cause": "温度采样异常",
-        "required_data": [
-          "temperature_trend",
-          "neighbor_temperature_trends",
-          "sample_quality",
+          "independent_temperature_check",
           "measurement_chain_check"
         ],
         "supporting_observations": [
-          "本测点反复突跳或异常恢复，且采样质量标记或采样链复核记录显示异常"
+          "独立测温与异常读数不符，且已有采样链复核记录定位到传感器、线束或通道故障。"
         ],
         "limits": [
-          "只有单点突升和邻点稳定时，两种原因均需保留"
+          "单点突跳、邻点稳定或单条质量标记只能作为排查线索。"
+        ]
+      },
+      {
+        "cause": "过温告警配置错误",
+        "required_data": [
+          "alarm_config_snapshot",
+          "approved_alarm_config",
+          "temperature_trend"
+        ],
+        "supporting_observations": [
+          "告警时的配置快照显示阈值或温度换算与批准配置不一致，且告警记录与该错误配置吻合。"
+        ],
+        "limits": [
+          "配置差异需按同一型号和固件复核。"
+        ]
+      },
+      {
+        "cause": "风冷风量不足",
+        "required_data": [
+          "fan_feedback",
+          "airflow_inspection",
+          "temperature_trend"
+        ],
+        "supporting_observations": [
+          "受影响区域在升温前出现实测风量下降，复核记录确认风机失效或风道受阻。"
+        ],
+        "limits": [
+          "只适用于风冷设备，风机启动指令无法证明实际风量。"
+        ]
+      },
+      {
+        "cause": "液冷流量不足",
+        "required_data": [
+          "coolant_flow_trend",
+          "cooling_loop_check",
+          "temperature_trend"
+        ],
+        "supporting_observations": [
+          "受影响支路在升温前出现实际流量下降，冷却回路复核记录确认供液受限。"
+        ],
+        "limits": [
+          "只适用于液冷设备，泵运行信号无法证明支路流量。"
+        ]
+      },
+      {
+        "cause": "环境或进风温度过高",
+        "required_data": [
+          "ambient_temperature_trend",
+          "temperature_trend",
+          "approved_operating_limits"
+        ],
+        "supporting_observations": [
+          "环境或进风温度先超过该设备的批准运行范围，随后受影响区域温度同步上升。"
+        ],
+        "limits": [
+          "单点电芯升温或孤立的环境温度读数不足以确认。"
+        ]
+      },
+      {
+        "cause": "持续充放电电流超过允许值",
+        "required_data": [
+          "cluster_current_trend",
+          "allowed_current_trend",
+          "temperature_trend"
+        ],
+        "supporting_observations": [
+          "实测电流持续超出当时适用的 BMS 允许值，温升随超限过程发展，并有事件复核支持。"
+        ],
+        "limits": [
+          "按充放电方向及当时工况比较允许值，单个电流峰值不足以确认。"
+        ]
+      },
+      {
+        "cause": "连接部位接触电阻异常",
+        "required_data": [
+          "local_thermal_check",
+          "connection_inspection",
+          "cluster_current_trend"
+        ],
+        "supporting_observations": [
+          "复核记录显示热点位于相应连接部位，且连接检查确认接触电阻异常。"
+        ],
+        "limits": [
+          "电芯温度读数和整簇电压本身无法定位连接部位。"
+        ]
+      },
+      {
+        "cause": "充电期间电芯过充",
+        "required_data": [
+          "cell_voltage_trend",
+          "cluster_current_trend",
+          "approved_charge_limits",
+          "temperature_trend"
+        ],
+        "supporting_observations": [
+          "经质量核验的单体电压与充电记录显示超过批准充电上限且仍持续充电，时间上先于温升，并有事件复核支持。"
+        ],
+        "limits": [
+          "需要核对电压测量有效性与时间对齐，单帧高压不足以确认过充。"
         ]
       }
     ],
     "unconfirmed_when": [
-      "缺少本测点或相邻测点的同期趋势，或者关键样本质量不明",
-      "温度记录与复核结果冲突，或现有证据无法区分两个候选原因"
+      "缺少同期温度趋势、关键样本质量不明，或需要的现场复核记录缺失。",
+      "当前证据无法支持某个具体原因时，仅报告观测和待核查项。"
     ]
   }
 ]
