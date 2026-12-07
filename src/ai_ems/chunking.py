@@ -110,3 +110,8 @@ def chunk_text(
             lines.append(line)
     flush_section()
     return chunks
+
+
+def case_search_text(case: FaultCase) -> str:
+    """检索使用现场现象，事后复核与根因在命中后从原文取回。"""
+    return f"{case.fault_code}\n{case.symptoms}"

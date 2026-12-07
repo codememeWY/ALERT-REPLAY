@@ -78,6 +78,22 @@ class LlamaPiClient:
             raise LlamaPiError("/v1/embeddings: invalid embedding")
         return vector
 
+    def rerank(self, model: str, query: str, documents: list[str]) -> list[tuple[int, float]]:
+        result = self._request(
+            "POST", "/v1/rerank", self.embedding_timeout_s,
+            {"model": model, "query": query, "documents": documents, "top_n": len(documents)},
+        )
+        try:
+            scores = [(item["index"], item["relevance_score"]) for item in result["results"]]
+            if any(type(index) is not int or type(score) not in (int, float)
+                   or not math.isfinite(score) for index, score in scores):
+                raise ValueError("invalid score or index")
+            if sorted(index for index, _ in scores) != list(range(len(documents))):
+                raise ValueError("invalid document indices")
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise LlamaPiError("/v1/rerank: invalid response structure") from exc
+        return sorted(scores, key=lambda item: item[1], reverse=True)
+
     def chat(self, messages: list[dict[str, str]]) -> str:
         result = self._request(
             "POST", "/v1/chat/completions", self.chat_timeout_s,

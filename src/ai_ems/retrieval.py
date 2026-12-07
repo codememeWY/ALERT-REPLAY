@@ -10,7 +10,8 @@ import numpy as np
 
 
 def search_knowledge(
-    database: Path, model_id: str, query_vector: list[float], *, top_k: int = 3, demo: bool = False
+    database: Path, model_id: str, query_vector: list[float], *, top_k: int = 3, demo: bool = False,
+    case_scope: tuple[str, str, str] | None = None,
 ) -> list[dict]:
     if top_k < 1:
         raise ValueError("top_k 必须大于 0")
@@ -25,14 +26,19 @@ def search_knowledge(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_vectors'"
         ).fetchone():
             return []
+        scope = case_scope or (None, None, None)
         rows = db.execute("""
             SELECT v.kind, v.record_id, v.dimension, v.embedding, s.body
             FROM knowledge_vectors AS v JOIN vector_sources AS s
             USING (kind, record_id, version, synthetic)
             WHERE v.model_id = ? AND v.synthetic = ?
               AND json_extract(s.body, '$.approval_status') = ?
+              AND (? IS NULL OR (v.kind = 'case'
+                AND json_extract(s.body, '$.fault_code') = ?
+                AND json_extract(s.body, '$.product_family') = ?
+                AND json_extract(s.body, '$.firmware_version') = ?))
             ORDER BY v.kind, v.record_id, v.version
-        """, (model_id, demo, "demo" if demo else "approved")).fetchall()
+        """, (model_id, demo, "demo" if demo else "approved", scope[0], *scope)).fetchall()
     if not rows:
         return []
 

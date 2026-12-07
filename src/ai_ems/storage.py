@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 import struct
 
-from ai_ems.chunking import chunk_record
+from ai_ems.chunking import case_search_text, chunk_record
 from ai_ems.knowledge import FaultCase, FaultRule
 
 
@@ -90,11 +90,12 @@ class KnowledgeStore:
         pending = []
         for kind, record_id, version, synthetic, body, saved_hash in rows:
             schema = FaultRule if kind == "rule" else FaultCase
-            chunk = chunk_record(schema.model_validate_json(body))
-            digest = sha256(chunk.text.encode("utf-8")).hexdigest()
+            record = schema.model_validate_json(body)
+            text = case_search_text(record) if isinstance(record, FaultCase) else chunk_record(record).text
+            digest = sha256(text.encode("utf-8")).hexdigest()
             if digest == saved_hash:
                 continue
-            vector = embed(chunk.text)
+            vector = embed(text)
             binary = struct.pack(f"<{len(vector)}f", *vector)
             pending.append(((kind, record_id, version, synthetic), body, digest, len(vector), binary))
 

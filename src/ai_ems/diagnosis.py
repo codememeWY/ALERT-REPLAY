@@ -2,10 +2,15 @@
 
 import csv
 from datetime import datetime, timedelta
+import json
 import math
 from pathlib import Path
 import re
 
+from ai_ems.chunking import case_search_text
+from ai_ems.knowledge import FaultCase
+from ai_ems.providers.llamapi import LlamaPiClient, LlamaPiError
+from ai_ems.retrieval import search_knowledge
 from ai_ems.storage import KnowledgeStore
 
 
@@ -77,12 +82,85 @@ def summarize_voltage(
     return summary
 
 
+
+def summarize_temperature(path: Path, cluster: str, point: str, neighbors: list[str],
+                          start: datetime, end: datetime) -> dict:
+    """读取显式映射的温度测点，保留采样质量和可观察的变化。"""
+    readings: dict[str, dict[datetime, tuple[float, str]]] = {
+        name: {} for name in [point, *neighbors]
+    }
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        if not {"timestamp", "asset_id", "point_id", "value", "unit", "quality"}.issubset(
+            reader.fieldnames or []
+        ):
+            raise ValueError("温度 CSV 缺少 timestamp、asset_id、point_id、value、unit 或 quality")
+        for row in reader:
+            name = row["point_id"]
+            if row["asset_id"] != cluster or name not in readings:
+                continue
+            try:
+                stamp = parse_timestamp(row["timestamp"])
+                if not start <= stamp <= end:
+                    continue
+                if stamp in readings[name]:
+                    raise ValueError("温度测点存在重复时间戳")
+                value = float(row["value"]) if row["quality"] == "good" else 0.0
+                if row["unit"] != "degC" or not math.isfinite(value):
+                    raise ValueError("温度单位须为 degC，且有效读数须为有限数值")
+                readings[name][stamp] = (value, row["quality"])
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"{path}:{reader.line_num}: {exc}") from exc
+
+    trends = {}
+    latest = {}
+    quality = {}
+    for name, samples in readings.items():
+        valid = [(stamp, value) for stamp, (value, status) in sorted(samples.items())
+                 if status == "good"]
+        abnormal_times = [stamp.isoformat() for stamp, (_, status) in sorted(samples.items())
+                          if status != "good"]
+        if samples:
+            quality[name] = {"total": len(samples), "valid": len(valid),
+                             "excluded_timestamps": abnormal_times}
+        if valid:
+            latest[name] = {"timestamp": valid[-1][0].isoformat(), "value": valid[-1][1]}
+        if len(valid) >= 2:
+            peak_time, peak = max(valid, key=lambda sample: sample[1])
+            jumps = [(right[1] - left[1], (right[0] - left[0]).total_seconds())
+                     for left, right in zip(valid, valid[1:])]
+            rise, rise_span = max(jumps)
+            fall, fall_span = min(jumps)
+            trends[name] = {
+                "largest_rise_c": round(max(0, rise), 6), "rise_span_s": rise_span,
+                "largest_fall_c": round(max(0, -fall), 6), "fall_span_s": fall_span,
+                "first_at": valid[0][0].isoformat(), "last_at": valid[-1][0].isoformat(),
+                "first_c": valid[0][1], "last_c": valid[-1][1],
+                "peak_c": peak, "peak_at": peak_time.isoformat(),
+                "min_c": min(value for _, value in valid), "valid_samples": len(valid),
+            }
+    observations = {}
+    if point in latest:
+        observations["cell_temperature_c"] = latest[point]
+    if point in trends:
+        observations["temperature_trend"] = trends[point]
+    if neighbors and all(name in latest for name in neighbors):
+        observations["neighbor_temperatures_c"] = {name: latest[name] for name in neighbors}
+    if neighbors and all(name in trends for name in neighbors):
+        observations["neighbor_temperature_trends"] = {name: trends[name] for name in neighbors}
+    if point in quality:
+        observations["sample_quality"] = quality
+    return observations
+
 def diagnose(
     store: KnowledgeStore, fault_code: str, product_family: str, firmware_version: str,
     *, cluster_id: str, alarm_at: datetime, samples: Path | None = None,
     before_s: int = 300, after_s: int = 180, demo: bool = False,
     timestamp_column: str = "timestamp", cluster_column: str = "cluster_id",
     quality_column: str = "quality", voltage_columns: list[str] | None = None,
+    temperature_samples: Path | None = None, temperature_point: str | None = None,
+    neighbor_points: list[str] | None = None, client: LlamaPiClient | None = None,
+    reranker_model: str | None = None, explain: bool = False,
 ) -> dict:
     if alarm_at.utcoffset() is None or min(before_s, after_s) < 0:
         raise ValueError("告警时间须带时区，窗口秒数须为非负数")
@@ -98,6 +176,14 @@ def diagnose(
         )
         if voltage["valid_frames"]:
             observations["voltage_frames"] = voltage
+
+    if temperature_samples is not None:
+        if not temperature_point:
+            raise ValueError("提供温度文件时必须指定告警温度测点")
+        observations.update(summarize_temperature(
+            temperature_samples, cluster_id, temperature_point, neighbor_points or [],
+            alarm_at - timedelta(seconds=before_s), alarm_at + timedelta(seconds=after_s),
+        ))
 
     # 证据按字段名匹配。电压质量只适用于电压帧，不能填充温度质量。
     candidates = []
@@ -117,7 +203,7 @@ def diagnose(
                 "missing_data": missing_for_cause,
                 "supporting_observations_to_check": entry.supporting_observations if entry else [],
             })
-    return {
+    report = {
         "fault_code": fault_code,
         "cluster_id": cluster_id,
         "alarm_at": alarm_at.isoformat(),
@@ -129,3 +215,53 @@ def diagnose(
         "suspected_causes": candidates,
         "rules": [rule.model_dump() for rule in rules],
     }
+
+    report["history"] = {"method": "skipped", "cases": []}
+    report["warnings"] = []
+    # 仅用规则要求且实际观测到的证据召回案例。
+    relevant = {key: value for key, value in observations.items()
+                if any(key in rule.required_data for rule in rules)}
+    if client is not None and relevant:
+        query = fault_code + " " + rules[0].fault_name
+        trend = relevant.get("temperature_trend")
+        if trend:
+            query += (
+                f"。告警测点从{trend['first_c']}℃变化到{trend['last_c']}℃，"
+                f"最高{trend['peak_c']}℃，"
+                f"最大升温{trend['largest_rise_c']}℃（间隔{trend['rise_span_s']:g}秒），"
+                f"最大回落{trend['largest_fall_c']}℃（间隔{trend['fall_span_s']:g}秒）"
+            )
+        for name, neighbor in relevant.get("neighbor_temperature_trends", {}).items():
+            query += f"。相邻测点{name}温度范围{neighbor['min_c']}至{neighbor['peak_c']}℃"
+        quality = relevant.get("sample_quality", {}).get(temperature_point, {})
+        if quality.get("excluded_timestamps"):
+            query += f"。告警测点有{len(quality['excluded_timestamps'])}个无效或质量未知的读数"
+        if not trend:
+            query += "。" + json.dumps(relevant, ensure_ascii=False)
+        try:
+            hits = search_knowledge(
+                store.path, client.embedding_model, client.embed(query),
+                top_k=10 if reranker_model else 3, demo=demo,
+                case_scope=(fault_code, product_family, firmware_version),
+            )
+            method = "faiss"
+            if reranker_model and len(hits) > 1:
+                documents = [case_search_text(FaultCase.model_validate(hit["record"])) for hit in hits]
+                try:
+                    ranking = client.rerank(reranker_model, query, documents)
+                    hits = [{**hits[index], "rerank_score": score} for index, score in ranking]
+                    method = "faiss+reranker"
+                except LlamaPiError as exc:
+                    report["warnings"].append(f"重排失败，使用 FAISS 顺序：{exc}")
+            report["history"] = {"method": method, "cases": hits[:3]}
+        except LlamaPiError as exc:
+            report["warnings"].append(f"历史案例检索失败：{exc}")
+    if client is not None and explain and rules:
+        try:
+            report["advisory"] = client.chat([
+                {"role": "system", "content": "生成中文排查建议。当前观测是现场证据，历史案例仅作参考。保留程序给出的诊断状态，不确认根因，不建议控制或带电操作。"},
+                {"role": "user", "content": json.dumps(report, ensure_ascii=False)},
+            ])
+        except LlamaPiError as exc:
+            report["warnings"].append(f"模型解读失败，保留证据报告：{exc}")
+    return report
