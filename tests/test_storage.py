@@ -20,11 +20,11 @@ def test_import_rule_and_case(tmp_path):
     assert store.find_rules("CELL_OVERTEMP", "OTHER", "DEMO-1", demo=True) == []
     assert store.find_rules("CELL_OVERTEMP", "DEMO", "DEMO-2", demo=True) == []
     assert store.find_rules("CELL_OVERTEMP", "DEMO", "DEMO-1") == []
-    # 同一故障码可以关联不同结果的案例，包括根因尚未确认的案例。
+    # 同一故障码可以关联多个根因不同的已结案演示案例。
     for case in cases:
         assert store.get_case(case.case_id, demo=True) == case
         assert store.get_case(case.case_id) is None
-    assert any(case.confirmed_root_cause is None for case in cases)
+    assert all(case.confirmed_root_cause for case in cases)
 
 
 def test_import_requires_explicit_demo_mode():
@@ -82,7 +82,7 @@ def test_batch_import_validates_all_files_before_writing(tmp_path, monkeypatch, 
 
     case_file.write_bytes((SAMPLES / "cases" / "cases.json").read_bytes())
     assert main() == 0
-    assert "4 records from 2 file(s), changed 4 SQLite rows" in capsys.readouterr().out
+    assert "9 records from 2 file(s), changed 9 SQLite rows" in capsys.readouterr().out
     assert main() == 0
     assert "changed 0 SQLite rows" in capsys.readouterr().out
 

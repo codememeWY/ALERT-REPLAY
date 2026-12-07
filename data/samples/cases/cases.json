@@ -46,13 +46,115 @@
     "asset_context": {
       "cell_id": 3
     },
-    "symptoms": "单个温度测点报告高温，缺少相邻测点记录",
+    "symptoms": "更换固件后触发单点过温告警，独立测温和邻点均在批准范围内",
     "observations": {
-      "temperature_trend": null,
-      "neighbor_temperatures_c": null
+      "alarm_config_snapshot": "变更后告警阈值低于该型号批准值",
+      "approved_alarm_config": "按设备型号和固件版本核对批准参数表",
+      "temperature_trend": "测温记录未超过批准阈值，告警发生时已越过误配置阈值"
     },
-    "confirmed_root_cause": null,
-    "resolution": "证据不足，待补充本测点与相邻测点的同期趋势",
+    "confirmed_root_cause": "过温告警配置错误，阈值配置低于批准值",
+    "resolution": "恢复批准配置后，用已保存的采样回放核验告警逻辑。",
+    "source_ref": "SYNTHETIC-DEMO",
+    "approval_status": "demo",
+    "synthetic": true
+  },
+  {
+    "case_id": "CASE-DEMO-004",
+    "fault_code": "CELL_OVERTEMP",
+    "product_family": "DEMO",
+    "firmware_version": "DEMO-1",
+    "asset_context": {
+      "cell_id": 4
+    },
+    "symptoms": "液冷支路流量先下降，随后该支路覆盖的电芯持续升温",
+    "observations": {
+      "coolant_flow_trend": "支路流量下降先于温升，其他支路保持稳定",
+      "cooling_loop_check": "维保记录确认该支路过滤器堵塞",
+      "temperature_trend": "恢复支路流量后，同等负载下该区域温度回到此前水平"
+    },
+    "confirmed_root_cause": "液冷流量不足，支路过滤器堵塞",
+    "resolution": "按维保记录确认流量和温度趋势恢复。",
+    "source_ref": "SYNTHETIC-DEMO",
+    "approval_status": "demo",
+    "synthetic": true
+  },
+  {
+    "case_id": "CASE-DEMO-005",
+    "fault_code": "CELL_OVERTEMP",
+    "product_family": "DEMO",
+    "firmware_version": "DEMO-1",
+    "asset_context": {
+      "cell_id": 5
+    },
+    "symptoms": "多个电芯缓慢升温，进风温度率先超过设备批准运行范围",
+    "observations": {
+      "ambient_temperature_trend": "进风温度先升，同一柜内多个测点随后升高",
+      "temperature_trend": "进风恢复后，负载相近的时段内多个测点逐步恢复",
+      "approved_operating_limits": "事件复核确认进风温度超过该型号批准运行范围"
+    },
+    "confirmed_root_cause": "环境或进风温度过高，进风温度超出批准范围",
+    "resolution": "对照进风和电芯温度记录复核恢复过程。",
+    "source_ref": "SYNTHETIC-DEMO",
+    "approval_status": "demo",
+    "synthetic": true
+  },
+  {
+    "case_id": "CASE-DEMO-006",
+    "fault_code": "CELL_OVERTEMP",
+    "product_family": "DEMO",
+    "firmware_version": "DEMO-1",
+    "asset_context": {
+      "cell_id": 6
+    },
+    "symptoms": "连续放电时发生过温，实测电流持续高于当时的 BMS 放电允许值",
+    "observations": {
+      "cluster_current_trend": "同一时间轴上的实测放电电流持续超限",
+      "allowed_current_trend": "设备记录证明当时 BMS 已下调允许放电电流",
+      "temperature_trend": "超限后多点升温，恢复批准负载后温度逐步回落"
+    },
+    "confirmed_root_cause": "持续充放电电流超过允许值，放电控制未跟随限流",
+    "resolution": "事件复核确认放电侧未跟随限值，修复后核对同工况记录。",
+    "source_ref": "SYNTHETIC-DEMO",
+    "approval_status": "demo",
+    "synthetic": true
+  },
+  {
+    "case_id": "CASE-DEMO-007",
+    "fault_code": "CELL_OVERTEMP",
+    "product_family": "DEMO",
+    "firmware_version": "DEMO-1",
+    "asset_context": {
+      "cell_id": 7
+    },
+    "symptoms": "带载时连接端附近形成局部热点，邻近测点温度显著较低",
+    "observations": {
+      "local_thermal_check": "现场热成像复核将热点定位到电芯连接端",
+      "connection_inspection": "维保检测确认该连接部位接触电阻异常",
+      "cluster_current_trend": "热点随负载出现，处理后同等负载下未复现"
+    },
+    "confirmed_root_cause": "连接部位接触电阻异常，电芯连接端接触不良",
+    "resolution": "按维保工单复核连接部位和恢复后的热成像记录。",
+    "source_ref": "SYNTHETIC-DEMO",
+    "approval_status": "demo",
+    "synthetic": true
+  },
+  {
+    "case_id": "CASE-DEMO-008",
+    "fault_code": "CELL_OVERTEMP",
+    "product_family": "DEMO",
+    "firmware_version": "DEMO-1",
+    "asset_context": {
+      "cell_id": 8
+    },
+    "symptoms": "充电末段单体电压超出批准充电上限，充电持续后该区域升温",
+    "observations": {
+      "cell_voltage_trend": "经独立复核的电压记录显示同一单体持续超过批准上限",
+      "cluster_current_trend": "超限后仍记录到持续充电电流",
+      "approved_charge_limits": "按该型号和工况核对批准充电上限",
+      "temperature_trend": "对齐后的事件记录显示超限充电先于温升"
+    },
+    "confirmed_root_cause": "充电期间电芯过充，单体超限后充电未停止",
+    "resolution": "事件复核确认超限充电，后续按批准流程完成处置和日志核验。",
     "source_ref": "SYNTHETIC-DEMO",
     "approval_status": "demo",
     "synthetic": true
