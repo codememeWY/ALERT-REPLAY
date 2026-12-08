@@ -10,6 +10,7 @@ import re
 from ai_ems.chunking import case_search_text
 from ai_ems.knowledge import FaultCase
 from ai_ems.providers.llamapi import LlamaPiClient, LlamaPiError
+from ai_ems.ranking import cause_id, rank_causes
 from ai_ems.retrieval import search_knowledge
 from ai_ems.storage import KnowledgeStore
 
@@ -161,6 +162,7 @@ def diagnose(
     temperature_samples: Path | None = None, temperature_point: str | None = None,
     neighbor_points: list[str] | None = None, client: LlamaPiClient | None = None,
     reranker_model: str | None = None, explain: bool = False,
+    supplemental_evidence: dict | None = None,
 ) -> dict:
     if alarm_at.utcoffset() is None or min(before_s, after_s) < 0:
         raise ValueError("告警时间须带时区，窗口秒数须为非负数")
@@ -185,6 +187,24 @@ def diagnose(
             alarm_at - timedelta(seconds=before_s), alarm_at + timedelta(seconds=after_s),
         ))
 
+    if supplemental_evidence:
+        required = {field for rule in rules for field in rule.required_data}
+        required.update(field for rule in rules for entry in rule.cause_evidence
+                        for field in entry.required_data)
+        computed = {"voltage_frames", "cell_temperature_c", "temperature_trend", "sample_quality",
+                    "neighbor_temperatures_c", "neighbor_temperature_trends"}
+        reserved = supplemental_evidence.keys() & computed
+        if reserved:
+            raise ValueError("这些字段须通过采样提供：" + ", ".join(sorted(reserved)))
+        unknown = supplemental_evidence.keys() - required
+        if rules and unknown:
+            raise ValueError("证据字段不在适用规则中：" + ", ".join(sorted(unknown)))
+        # 优先使用程序从采样算出的观测，外部证据可补充电流、冷却或复核记录。
+        for field, evidence in supplemental_evidence.items():
+            if field in required:
+                observations.setdefault(field, evidence)
+
+    evidence_ids = {key: f"E{index}" for index, key in enumerate(sorted(observations), 1)}
     # 证据按字段名匹配。电压质量只适用于电压帧，不能填充温度质量。
     candidates = []
     missing = set()
@@ -197,8 +217,12 @@ def diagnose(
             missing_for_cause = sorted(set(needed) - observations.keys())
             missing.update(missing_for_cause)
             candidates.append({
+                "cause_id": cause_id(rule.rule_id, rule.version, cause),
                 "cause": cause,
                 "rule_id": rule.rule_id,
+                "rule_version": rule.version,
+                "evidence_ids": [evidence_ids[key] for key in needed if key in evidence_ids],
+                "limits": entry.limits if entry else [],
                 "status": "UNCONFIRMED",
                 "missing_data": missing_for_cause,
                 "supporting_observations_to_check": entry.supporting_observations if entry else [],
@@ -210,6 +234,9 @@ def diagnose(
         "status": ("NO_KNOWLEDGE" if not rules else
                    "INSUFFICIENT_DATA" if missing else "UNCONFIRMED"),
         "observations": observations,
+        "evidence": [{"id": identifier, "field": field, "value": observations[field]}
+                     for field, identifier in evidence_ids.items()],
+        "ranked_causes": [],
         "sampling_summary": voltage if samples is not None else None,
         "missing_data": sorted(missing),
         "suspected_causes": candidates,
@@ -220,7 +247,8 @@ def diagnose(
     report["warnings"] = []
     # 仅用规则要求且实际观测到的证据召回案例。
     relevant = {key: value for key, value in observations.items()
-                if any(key in rule.required_data for rule in rules)}
+                if any(key in rule.required_data or any(key in entry.required_data
+                       for entry in rule.cause_evidence) for rule in rules)}
     if client is not None and relevant:
         query = fault_code + " " + rules[0].fault_name
         trend = relevant.get("temperature_trend")
@@ -236,8 +264,11 @@ def diagnose(
         quality = relevant.get("sample_quality", {}).get(temperature_point, {})
         if quality.get("excluded_timestamps"):
             query += f"。告警测点有{len(quality['excluded_timestamps'])}个无效或质量未知的读数"
-        if not trend:
-            query += "。" + json.dumps(relevant, ensure_ascii=False)
+        extra = {key: value for key, value in relevant.items()
+                 if key not in {"temperature_trend", "sample_quality", "cell_temperature_c",
+                                "neighbor_temperature_trends", "neighbor_temperatures_c"}}
+        if extra or not trend:
+            query += "。" + json.dumps(extra if trend else relevant, ensure_ascii=False)
         try:
             hits = search_knowledge(
                 store.path, client.embedding_model, client.embed(query),
@@ -258,10 +289,7 @@ def diagnose(
             report["warnings"].append(f"历史案例检索失败：{exc}")
     if client is not None and explain and rules:
         try:
-            report["advisory"] = client.chat([
-                {"role": "system", "content": "生成中文排查建议。当前观测是现场证据，历史案例仅作参考。保留程序给出的诊断状态，不确认根因，不建议控制或带电操作。"},
-                {"role": "user", "content": json.dumps(report, ensure_ascii=False)},
-            ])
-        except LlamaPiError as exc:
-            report["warnings"].append(f"模型解读失败，保留证据报告：{exc}")
+            report["ranked_causes"] = rank_causes(client, report)
+        except (LlamaPiError, ValueError) as exc:
+            report["warnings"].append(f"模型排序失败，保留证据报告：{exc}")
     return report
